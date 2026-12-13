@@ -38,4 +38,8 @@ npm run test:native -- --app-root dist/win-unpacked/resources/app.asar
 
 Tag builds stage draft releases only after both platform checks pass. Check the generated SHA-256 manifests and native test reports before promoting a draft. Real-device checks remain necessary for OS permissions, microphone hardware, screen capture, mixed-DPI displays and sleep behavior.
 
-License: MIT.
+## License
+
+This project is licensed under the [MIT License](LICENSE). Commercial use, modification, redistribution, and bundling with other tools are permitted, provided the copyright and license notices are retained with copies or substantial portions of the software.
+
+Third-party components and content remain subject to their respective licenses.
