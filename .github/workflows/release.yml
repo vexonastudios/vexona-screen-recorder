@@ -40,37 +40,16 @@ jobs:
         if: runner.os == 'macOS'
         run: npm run test:native -- --app-root "dist/mac-arm64/Vexona Screen Recorder.app/Contents/Resources/app.asar"
       - run: node scripts/checksums.cjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: recorder-${{ runner.os }}
-          path: |
-            dist/*.exe
-            dist/*.dmg
-            dist/*.zip
-            dist/latest*.yml
-            dist/*.blockmap
-            dist/*SHA256*
-            test-output/*.json
-            test-output/*.png
-          if-no-files-found: error
-  draft-release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: verify
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: recorder-*
-          path: artifacts
-      - name: Stage verified packages as a draft
+      # Never publish installers from public CI. Transfer verified builds to private R2.
+      - name: Get the previous Vexona release for this migration test
+        if: runner.os == 'Windows' && github.event_name == 'pull_request' && github.head_ref == 'codex/desktop-feed'
+        shell: pwsh
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-        shell: bash
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" --draft --verify-tag --title "Vexona Screen Recorder $TAG" --generate-notes
-          find artifacts -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.zip' -o -name 'latest*.yml' -o -name '*.blockmap' -o -name '*SHA256*' \) -print0 | xargs -0 gh release upload "$TAG"
+          gh release download v1.0.8 --pattern Vexona-Screen-Recorder-Setup-1.0.8.exe --output "$env:RUNNER_TEMP/previous-installer.exe"
+          if ($LASTEXITCODE) { throw 'Failed to retrieve the previous package' }
+      - name: Test upgrading in the clean hosted Windows VM
+        if: runner.os == 'Windows' && github.event_name == 'pull_request' && github.head_ref == 'codex/desktop-feed'
+        shell: pwsh
+        run: ./scripts/test-migration.ps1
