@@ -45,22 +45,6 @@ function desktopUpdates({ app, dialog, shell, safeStorage, autoUpdater, packageI
     if (!res.ok) throw Error('Cannot reach Vexona');
     return validateRelease(await res.json(), packageId, current()) || false;
   }
-  async function apply(release) {
-    // Never forward device credentials to storage or to the renderer.
-    const { Provider, resolveFiles } = require('electron-updater/out/providers/Provider');
-    class PrivateFeed extends Provider {
-      constructor(_options, _updater, runtime) { super(runtime); }
-      async getLatestVersion() { return release; }
-      resolveFiles(info) { return resolveFiles(info, new URL(origin)); }
-    }
-    autoUpdater.logger = null;
-    autoUpdater.disableDifferentialDownload = true;
-    autoUpdater.allowDowngrade = false;
-    autoUpdater.setFeedURL({ provider: 'custom', updateProvider: PrivateFeed });
-    const result = await autoUpdater.checkForUpdates();
-    if (!result?.downloadPromise) throw Error('Update unavailable');
-    await result.downloadPromise;
-  }
   const message = text => dialog.showMessageBox({ type: 'info', title: 'Vexona updates', message: text });
   async function connect() {
     if (polling) return 'Approve the connection in your browser.';
@@ -81,7 +65,7 @@ function desktopUpdates({ app, dialog, shell, safeStorage, autoUpdater, packageI
         if (release !== null) {
           fs.writeFileSync(keyFile(), await safeStorage.encryptStringAsync(key), { mode: 0o600 });
           polling = null;
-          if (release) await apply(release);
+          if (release) await installRelease(autoUpdater, release);
           else if (idle()) await message('Connected. Automatic updates are on.');
           return;
         }
@@ -118,7 +102,7 @@ function desktopUpdates({ app, dialog, shell, safeStorage, autoUpdater, packageI
       return;
     }
     if (!release) return 'You are up to date (version ' + current() + ').';
-    await apply(release);
+    await installRelease(autoUpdater, release);
     return 'Update downloaded. Close the app when you finish your work to install it.';
   }
   function check(manual = false) {
@@ -142,4 +126,21 @@ function desktopUpdates({ app, dialog, shell, safeStorage, autoUpdater, packageI
   }
   return { start, check };
 }
-module.exports = { desktopUpdates, validateRelease, fingerprint };
+async function installRelease(autoUpdater, release) {
+  // Never forward device credentials to storage or to the renderer.
+  const { Provider, resolveFiles } = require('electron-updater/out/providers/Provider');
+  class PrivateFeed extends Provider {
+    constructor(_options, _updater, runtime) { super(runtime); }
+    async getLatestVersion() { return release; }
+    resolveFiles(info) { return resolveFiles(info, new URL(origin)); }
+  }
+  autoUpdater.logger = null;
+  autoUpdater.disableDifferentialDownload = true;
+  autoUpdater.allowDowngrade = false;
+  autoUpdater.setFeedURL({ provider: 'custom', updateProvider: PrivateFeed });
+  const result = await autoUpdater.checkForUpdates();
+  if (!result?.downloadPromise) throw Error('Update unavailable');
+  await result.downloadPromise;
+}
+
+module.exports = { installRelease, desktopUpdates, validateRelease, fingerprint };

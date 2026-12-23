@@ -43,3 +43,14 @@ Public CI verifies builds without uploading installers. Check SHA-256 and native
 This project is licensed under the [MIT License](LICENSE). Commercial use, modification, redistribution, and bundling with other tools are permitted, provided the copyright and license notices are retained with copies or substantial portions of the software.
 
 Third-party components and content remain subject to their respective licenses.
+
+## Moving existing Windows installations
+
+Version 1.0.8 and earlier look for GitHub update metadata. Keep a public
+Windows transition feed for those copies. Run `npm run build:transition`
+to package the portable assistant. Its allowlist includes only update code.
+It offers to open Vexona, waits for account approval, verifies the download
+through electron-updater, then asks before installing. The account credential
+is protected under the same Windows user profile as Screen Recorder.
+It does not contain the recorder. Never publish the private installer,
+its block map or its generated release manifest in this feed.

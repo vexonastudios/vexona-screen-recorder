@@ -10,6 +10,7 @@
     "release": "npm run check && npm test && electron-builder --publish never",
     "test": "node --test tests/*.test.cjs",
     "check": "node scripts/check.cjs",
+    "build:transition": "electron-builder --config migration/builder.cjs --win portable --x64 --publish never",
     "test:native": "node scripts/run-native.cjs"
   },
   "build": {
