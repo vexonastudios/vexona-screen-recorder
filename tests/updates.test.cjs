@@ -24,9 +24,9 @@ test('pairing discloses only a fingerprint and requires explicit consent', async
   let agree = false;
   t.mock.method(global, 'setTimeout', fn => { callback = fn; return true; });
   const updater = desktopUpdates({
-    packageId:id, app:{isPackaged:true,getVersion:()=> '2.0.0',getPath:()=>tmp},
-    safeStorage:{isEncryptionAvailable:()=>true,encryptString:key=>Buffer.from('protected:'+key),
-      decryptString:data=>data.toString().slice(10)},
+    packageId:id, platform:'win32', app:{isPackaged:true,getVersion:()=> '2.0.0',getPath:()=>tmp},
+    safeStorage:{isAsyncEncryptionAvailable:async()=>true,encryptStringAsync:async key=>Buffer.from('protected:'+key),
+      decryptStringAsync:async data=>({result:data.toString().slice(10)})},
     dialog:{showMessageBox:async()=>({response:agree?0:1})},
     shell:{openExternal:async url=>{ sent=new URL(url); }},
     request:async (url,opts)=>{

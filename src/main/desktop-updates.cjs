@@ -16,7 +16,7 @@ function validateRelease(info, packageId, current) {
   const expected = {
     'paperdesk-setup': 'Paperdesk-PDF-Setup-' + info.version + '.exe',
     'screen-recorder-windows': 'Vexona-Screen-Recorder-Setup-' + info.version + '.exe',
-    'screen-recorder-macos': 'Vexona-Screen-Recorder-' + info.version + '-arm64-mac.zip',
+    'screen-recorder-macos': 'Vexona-Screen-Recorder-' + info.version + '-arm64.zip',
   }[packageId];
   if (!expected || url.protocol !== 'https:' || !url.hostname.endsWith('.r2.cloudflarestorage.com') ||
       url.username || url.password || url.port || !url.pathname.endsWith('/free-downloads/' + expected) ||
@@ -24,14 +24,14 @@ function validateRelease(info, packageId, current) {
   return { version: info.version, files: [{ url: url.href, sha512: info.sha512, size: info.size }] };
 }
 
-function desktopUpdates({ app, dialog, shell, safeStorage, autoUpdater, packageId, idle = () => true, request = fetch }) {
+function desktopUpdates({ app, dialog, shell, safeStorage, autoUpdater, packageId, idle = () => true, platform = process.platform, request = fetch }) {
   const keyFile = () => path.join(app.getPath('userData'), 'vexona-updates-' + packageId + '.bin');
   const current = () => app.getVersion();
   const productUrl = origin + '/account?download=' + packageId;
   let active, polling, timer;
-  function savedKey() {
+  async function savedKey() {
     try {
-      const value = safeStorage.decryptString(fs.readFileSync(keyFile()));
+      const { result: value } = await safeStorage.decryptStringAsync(fs.readFileSync(keyFile()));
       if (/^[a-f0-9]{64}$/.test(value)) return value;
     } catch { /* A new installation or Windows profile needs its own link. */ }
   }
@@ -64,7 +64,7 @@ function desktopUpdates({ app, dialog, shell, safeStorage, autoUpdater, packageI
   const message = text => dialog.showMessageBox({ type: 'info', title: 'Vexona updates', message: text });
   async function connect() {
     if (polling) return 'Approve the connection in your browser.';
-    if (!safeStorage.isEncryptionAvailable()) return 'Secure storage is unavailable. Download updates from your Vexona account.';
+    if (!(await safeStorage.isAsyncEncryptionAvailable())) return 'Secure storage is unavailable. Download updates from your Vexona account.';
     const key = randomBytes(32).toString('hex');
     const id = fingerprint(key);
     const { response } = await dialog.showMessageBox({
@@ -79,14 +79,17 @@ function desktopUpdates({ app, dialog, shell, safeStorage, autoUpdater, packageI
       try {
         const release = await query(key);
         if (release !== null) {
-          fs.writeFileSync(keyFile(), safeStorage.encryptString(key), { mode: 0o600 });
+          fs.writeFileSync(keyFile(), await safeStorage.encryptStringAsync(key), { mode: 0o600 });
           polling = null;
           if (release) await apply(release);
           else if (idle()) await message('Connected. Automatic updates are on.');
           return;
         }
       } catch {
-        if (!polling) return;
+        if (!polling) {
+          if (idle()) await message('Update download failed. Choose Check for updates to retry.');
+          return;
+        }
       }
       if (Date.now() < end) polling = setTimeout(poll, 5000);
       else {
@@ -98,13 +101,17 @@ function desktopUpdates({ app, dialog, shell, safeStorage, autoUpdater, packageI
     return 'Approve code ' + id.slice(0, 8).toUpperCase() + ' in your browser within five minutes.';
   }
   async function run(manual) {
+    if (platform === 'darwin' && packageId === 'screen-recorder-macos') {
+      if (manual) await shell.openExternal(origin + '/vexona-screen-recorder');
+      return 'Download the Mac release from Vexona. Automatic installation requires a signed Mac build.';
+    }
     if (!app.isPackaged) return 'Updates are available in the installed app.';
     if (process.env.PORTABLE_EXECUTABLE_FILE) {
       if (manual) await shell.openExternal(productUrl);
       return 'Use the Windows installer to enable automatic updates. Your portable copy will stay unchanged.';
     }
     if (!manual && !idle()) return;
-    const key = savedKey();
+    const key = await savedKey();
     const release = key ? await query(key) : null;
     if (release === null) {
       if (manual) return connect();
@@ -119,13 +126,13 @@ function desktopUpdates({ app, dialog, shell, safeStorage, autoUpdater, packageI
     return active;
   }
   function start() {
-    if (!app.isPackaged || timer || process.env.PORTABLE_EXECUTABLE_FILE) return;
+    if (platform === 'darwin' || !app.isPackaged || timer || process.env.PORTABLE_EXECUTABLE_FILE) return;
     timer = setInterval(() => void check(), 6 * 3600000);
     timer.unref();
     if (fs.existsSync(keyFile())) void check();
     else if (!fs.existsSync(keyFile() + '.asked')) {
       setTimeout(async () => {
-        if (!idle() || active || polling || savedKey()) return;
+        if (!idle() || active || polling || await savedKey()) return;
         try {
           fs.writeFileSync(keyFile() + '.asked', '1', { flag: 'wx' });
           await check(true);
