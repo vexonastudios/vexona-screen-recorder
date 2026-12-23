@@ -1,6 +1,6 @@
 {
   "name": "vexona-screen-recorder",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Professional screen capture & recording by Vexona Studios",
   "main": "src/main/main.js",
   "scripts": {
@@ -10,6 +10,7 @@
     "release": "npm run check && npm test && electron-builder --publish never",
     "test": "node --test tests/*.test.cjs",
     "check": "node scripts/check.cjs",
+    "build:transition": "electron-builder --config migration/builder.cjs --win portable --x64 --publish never",
     "test:native": "node scripts/run-native.cjs"
   },
   "build": {
@@ -25,6 +26,7 @@
       "icon": "src/assets/icon.ico"
     },
     "mac": {
+      "artifactName": "Vexona-Screen-Recorder-${version}-${arch}.${ext}",
       "target": [
         "dmg",
         "zip"
@@ -37,15 +39,14 @@
       }
     },
     "nsis": {
+      "artifactName": "Vexona-Screen-Recorder-Setup-${version}.exe",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     },
     "publish": [
       {
-        "provider": "github",
-        "owner": "vexonastudios",
-        "repo": "vexona-screen-recorder",
-        "releaseType": "draft"
+        "provider": "generic",
+        "url": "https://www.vexona.com/desktop-updates/"
       }
     ],
     "files": [
@@ -63,5 +64,9 @@
   },
   "dependencies": {
     "electron-updater": "6.8.11"
+  },
+  "overrides": {
+    "tar": "8.2.0",
+    "semver@7": "7.8.6"
   }
 }

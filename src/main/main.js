@@ -14,6 +14,7 @@ const {
   session,
   powerMonitor,
   powerSaveBlocker,
+  safeStorage,
 } = require("electron");
 const path = require("path");
 const fs = require("fs");
@@ -23,6 +24,11 @@ const { CaptureStore } = require("./capture-store");
 const { assertSender, protectWindow } = require("./ipc-security");
 const { mediaProtocol } = require("./media-protocol");
 const { autoUpdater } = require("electron-updater");
+
+const updates = require("./desktop-updates.cjs").desktopUpdates({
+  app, dialog, shell, safeStorage, autoUpdater, idle: () => !busy() && !exitPending,
+  packageId: process.platform === "darwin" ? "screen-recorder-macos" : "screen-recorder-windows",
+});
 
 // Keep references to prevent garbage collection
 let mainWindow = null;
@@ -469,6 +475,14 @@ function updateTrayMenu() {
       label: "Open Vexona Screen Recorder",
       click: () => {
         if (mainWindow) mainWindow.show();
+      },
+    },
+    {
+      label: "Check for updates",
+      enabled: !busy(),
+      click: async () => {
+        const message = await updates.check(true);
+        if (message) await dialog.showMessageBox({ message });
       },
     },
     {
@@ -1155,16 +1169,11 @@ function destroyCountdownWindow() {
 }
 
 // Auto-updater events
-autoUpdater.on("update-available", (info) => {
-  console.log("Update available.", info);
-});
 autoUpdater.on("update-downloaded", (info) => {
   pendingUpdate = info;
   offerUpdate().catch(console.error);
 });
-autoUpdater.on("error", (err) => {
-  console.error("Error in auto-updater.", err);
-});
+autoUpdater.on("error", () => console.error("Update unavailable."));
 
 // App lifecycle
 if (!app.requestSingleInstanceLock()) app.exit(0);
@@ -1218,13 +1227,7 @@ app
     createTray();
     registerHotkeys();
 
-    // Check for updates
-    try {
-      if (app.isPackaged)
-        autoUpdater.checkForUpdatesAndNotify().catch(console.error);
-    } catch (e) {
-      console.error("Auto-updater error on startup:", e);
-    }
+    updates.start();
   })
   .catch((error) => {
     console.error("Startup failed:", error);

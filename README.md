@@ -1,6 +1,6 @@
 # Vexona Screen Recorder
 
-Free desktop screen and window recording, custom regions, optional microphone/system audio and webcam, and local WebM files. Windows and Apple Silicon Mac builds are distributed through GitHub Releases.
+Free desktop screen and window recording, custom regions, optional microphone/system audio and webcam, and local WebM files. Windows and Apple Silicon Mac builds are available from [Vexona](https://www.vexona.com/vexona-screen-recorder) with a free account.
 
 ## Recording safety
 
@@ -13,7 +13,7 @@ Free desktop screen and window recording, custom regions, optional microphone/sy
 
 ## Privacy and supported formats
 
-Captures are stored on the computer, without a recording-upload service or a Vexona account. The app checks its public GitHub repository for updates. Fonts and interface code are packaged locally.
+Captures are stored on the computer, without a recording-upload service or a Vexona account. Windows 1.0.9 checks for updates through Vexona after a one-time connection. Select Check for updates in the tray menu, compare the code, and approve. Disconnect in My account. Updates send only the version, package ID and update credential. The Mac 1.0.8 build still uses GitHub. Fonts and interface code are packaged locally.
 
 The output format is WebM (VP9/VP8 video, Opus audio when enabled). Use a separate conversion tool if a destination requires MP4. System audio availability depends on the operating system, capture source and permissions. The Mac download is for Apple Silicon; no Intel build is advertised. Use the release notes and operating-system requirements for the selected build.
 
@@ -36,10 +36,21 @@ npm run build
 npm run test:native -- --app-root dist/win-unpacked/resources/app.asar
 ```
 
-Tag builds stage draft releases only after both platform checks pass. Check the generated SHA-256 manifests and native test reports before promoting a draft. Real-device checks remain necessary for OS permissions, microphone hardware, screen capture, mixed-DPI displays and sleep behavior.
+Public CI verifies builds without uploading installers. Check SHA-256 and native tests before private distribution. Pin the verified size, object identity, SHA-256 and SHA-512 in the Vexona site catalog. Real-device checks remain necessary for OS permissions, microphone hardware, screen capture, mixed-DPI displays and sleep behavior.
 
 ## License
 
 This project is licensed under the [MIT License](LICENSE). Commercial use, modification, redistribution, and bundling with other tools are permitted, provided the copyright and license notices are retained with copies or substantial portions of the software.
 
 Third-party components and content remain subject to their respective licenses.
+
+## Moving existing Windows installations
+
+Version 1.0.8 and earlier look for GitHub update metadata. Keep a public
+Windows transition feed for those copies. Run `npm run build:transition`
+to package the portable assistant. Its allowlist includes only update code.
+It offers to open Vexona, waits for account approval, verifies the download
+through electron-updater, then asks before installing. The account credential
+is protected under the same Windows user profile as Screen Recorder.
+It does not contain the recorder. Never publish the private installer,
+its block map or its generated release manifest in this feed.
